@@ -648,6 +648,6 @@
   - `Sources/RagdollCore/Analytics.swift` (+12 / -2)、`Models.swift` (+23 / -0)、`Store.swift` (+6 / -3)
   - `Tests/RagdollCoreTests/AnalyticsTests.swift` (+27 / -0)、`StoreArchiveTests.swift` (+22 / -0)
   - `docs/USAGE.md`、`docs/CHANGELOG.md`、`memory/`
-- **Git 提交**：待提交
+- **Git 提交**：`e00d64557a68de949a6db00334217106509cda26 fix(pricing): cover unpriced model usage`，已推送源码 `origin/main`。
 
 ---
