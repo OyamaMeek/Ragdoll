@@ -80,8 +80,31 @@ public struct Settings: Codable, Sendable {
         "gpt-6-luna": Price(input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125, reference: "https://developers.openai.com/api/docs/pricing"),
         "claude-opus-5-5": Price(input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5, reference: "https://platform.claude.com/docs/en/about-claude/pricing"),
         "claude-sonnet-5-5": Price(input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5, reference: "https://platform.claude.com/docs/en/about-claude/pricing")
+    ].merging(Settings.addedPrices) { current, _ in current }
+    private var pricingCatalogVersion: Int? = 1
+
+    private static let addedPrices: [String: Price] = [
+        "gpt-6.2-sol": Price(input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5, reference: "https://developers.openai.com/api/docs/pricing", date: "2026-12-02"),
+        "gpt-5.6-sol": Price(input: 5, output: 30, cacheRead: 0.5, cacheWrite: 6.25, reference: "https://developers.openai.com/api/docs/pricing", date: "2026-12-02"),
+        "gpt-5.6-terra": Price(input: 2, output: 12, cacheRead: 0.2, cacheWrite: 2.5, reference: "https://developers.openai.com/api/docs/pricing", date: "2026-12-02"),
+        "gpt-5.6-luna": Price(input: 0.2, output: 1.2, cacheRead: 0.02, cacheWrite: 0.25, reference: "https://developers.openai.com/api/docs/pricing", date: "2026-12-02"),
+        "codex-auto-review": Price(input: 0, output: 0, reference: "https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan", date: "2026-12-02"),
+        "deepseek-flash": Price(input: 0.3, output: 1.2, cacheRead: 0.006, cacheWrite: 0.3, reference: "https://api-docs.deepseek.com/quick_start/pricing/", date: "2026-12-02"),
+        "deepseek-v4-pro": Price(input: 1.32, output: 3.96, cacheRead: 0.044, cacheWrite: 1.32, reference: "https://api-docs.deepseek.com/quick_start/pricing/", date: "2026-12-02"),
+        "gemini-4-neon": Price(input: 3, output: 15, cacheRead: 0.15, cacheWrite: 3, reference: "https://aistudio.google.com/docs/pricing#gemini-4-neon", date: "2026-12-02"),
+        "gemini-4-hydrogen": Price(input: 1.5, output: 7.5, cacheRead: 0.075, cacheWrite: 1.5, reference: "https://aistudio.google.com/docs/pricing#gemini-4-hydrogen", date: "2026-12-02"),
+        "gemini-3.8-flash": Price(input: 0.75, output: 3.75, cacheRead: 0.075, cacheWrite: 0.75, reference: "https://aistudio.google.com/docs/pricing#gemini-3.8-flash", date: "2026-12-02"),
+        "claude-fable-5-2": Price(input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10, reference: "https://platform.claude.com/docs/en/about-claude/pricing", date: "2026-12-02"),
+        "glm-5.4": Price(input: 1.4, output: 4.4, cacheRead: 0.26, cacheWrite: 1.4, reference: "https://docs.z.ai/guides/overview/pricing", date: "2026-12-02"),
     ]
     public init() {}
+
+    mutating func upgradePricingCatalog() -> Bool {
+        guard pricingCatalogVersion == nil else { return false }
+        prices.merge(Self.addedPrices) { current, _ in current }
+        pricingCatalogVersion = 1
+        return true
+    }
 
     public mutating func applyDefaultLocations(_ defaults: [Location]) -> Bool {
         if locations.isEmpty {

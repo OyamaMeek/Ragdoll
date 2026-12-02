@@ -635,3 +635,19 @@
 - **Git 提交**：`b41890c1502de673ecfb8ce3aef88e1c593d4fd4 feat(archive): add publish button to home toolbar`，已推送源码 `origin/main`。
 
 ---
+
+## [2026-12-02 18:55] 修复首页未定价用量
+
+- **需求/问题描述**：
+  > 修复首页估算总成本漏算已有用量的问题。
+- **实际实现的功能与改动**：
+  - 补齐 12 项 USD 费率和 6 个模型别名。旧价格表升级时保留已配置费率，原始模型名称的自定义价格优先。零 Token 用量成本为零。
+  - 使用当前公开费率估算，DeepSeek 采用峰价，ChatGPT 登录的 Codex 自动审批采用当前零费率。相同真实索引的已定价用量由 17,372/32,114 提升至 32,114/32,114，估算总成本由 US$586.57 更新为 US$805.40，Token 总量均为 4,273,506,185。
+  - 两项回归先失败后通过。Swift 串行测试报告 72 项、4 项条件跳过、零失败。原证书签名构建、深度校验、包内自检和正式应用启动通过，正式价格表已升至 18 项。用量归档 HEAD 保持 `f4ed6e2`。
+- **涉及文件**：
+  - `Sources/RagdollCore/Analytics.swift` (+12 / -2)、`Models.swift` (+23 / -0)、`Store.swift` (+6 / -3)
+  - `Tests/RagdollCoreTests/AnalyticsTests.swift` (+27 / -0)、`StoreArchiveTests.swift` (+22 / -0)
+  - `docs/USAGE.md`、`docs/CHANGELOG.md`、`memory/`
+- **Git 提交**：待提交
+
+---

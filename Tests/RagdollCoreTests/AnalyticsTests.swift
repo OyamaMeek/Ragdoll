@@ -15,6 +15,33 @@ import Testing
     #expect(result.alert == "warning")
 }
 
+@Test func knownAliasesUseCanonicalRatesAndExactOverridesTakePriority() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let time = now.timeIntervalSince1970 * 1000
+    let models = ["deepseek-v4-flash", "deepseek-v4.1-flash", "gemini-3.8-flash-high",
+                  "agy-cli/gemini-4-neon", "gemini-4-hydrogen-tiered-high", "claude-opus-5-5-high",
+                  "unknown", "other/gemini-4-neon"]
+    let usage = models.map { Usage(time: time, model: $0, input: 1_000_000, output: 0) }
+        + [Usage(time: time, model: "<synthetic>", input: 0, output: 0)]
+    let session = Session(id: "native", source: "codex", title: "Usage", usage: usage)
+    let prices = [
+        "deepseek-flash": Price(input: 1, output: 0),
+        "deepseek-v4-flash": Price(input: 2, output: 0),
+        "gemini-3.8-flash": Price(input: 4, output: 0),
+        "gemini-4-neon": Price(input: 8, output: 0),
+        "gemini-4-hydrogen": Price(input: 16, output: 0),
+        "claude-opus-5-5": Price(input: 32, output: 0),
+    ]
+    let result = Analytics.summarize([session], prices: prices, budget: 60, now: now)
+    #expect(result.events == 9)
+    #expect(result.pricedEvents == 7)
+    #expect(result.cost == 63)
+    #expect(result.weeklyCost == 63)
+    #expect(result.alert == "exceeded")
+    #expect(result.projects.first?.cost == 63)
+    #expect(result.tokens == 8_000_000)
+}
+
 @Test func deepSeekFlashEstimatesUseTheSameRecordedTokenTotal() {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     let time = now.timeIntervalSince1970 * 1000

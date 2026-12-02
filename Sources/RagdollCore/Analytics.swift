@@ -25,6 +25,15 @@ public struct ProjectTotal: Identifiable, Sendable {
 }
 
 public enum Analytics {
+    private static let priceAliases = [
+        "deepseek-v4-flash": "deepseek-flash",
+        "deepseek-v4.1-flash": "deepseek-flash",
+        "gemini-3.8-flash-high": "gemini-3.8-flash",
+        "agy-cli/gemini-4-neon": "gemini-4-neon",
+        "gemini-4-hydrogen-tiered-high": "gemini-4-hydrogen",
+        "claude-opus-5-5-high": "claude-opus-5-5",
+    ]
+
     private static let deepSeekFlashPeakPrice = Price(
         input: 2, output: 8, cacheRead: 0.04, cacheWrite: 2,
         reference: "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/", date: "2026-11-19"
@@ -53,8 +62,9 @@ public enum Analytics {
                 result.tokens += usage.tokens
                 result.deepSeekFlashPeakCostCNY += deepSeekFlashPeakPrice.cost(usage)
                 project.tokens += usage.tokens
-                if let price = prices[usage.model] {
-                    let cost = price.cost(usage)
+                let price = prices[usage.model] ?? priceAliases[usage.model].flatMap { prices[$0] }
+                let noTokens = usage.input == 0 && usage.output == 0 && usage.cacheRead == 0 && usage.cacheWrite == 0
+                if let cost = price?.cost(usage) ?? (noTokens ? 0 : nil) {
                     result.cost += cost; result.pricedEvents += 1; project.cost += cost; project.pricedEvents += 1
                     if date >= rollingStart { result.weeklyCost += cost }
                     if date >= previousWeek && date < today { result.recentCost += cost }

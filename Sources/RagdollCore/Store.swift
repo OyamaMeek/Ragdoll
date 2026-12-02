@@ -21,15 +21,18 @@ public final class Store: Sendable {
                 try db.execute(sql: "DROP TABLE sessions")
                 try Self.createSessions(db)
                 for session in sessions { _ = try Self.upsert(db, session) }
-                if let settings = try Data.fetchOne(db, sql: "SELECT body FROM settings WHERE id=1") {
-                    try db.execute(sql: "UPDATE settings SET body=? WHERE id=1", arguments: [try JSONEncoder().encode(JSONDecoder().decode(Settings.self, from: settings))])
-                }
                 try db.execute(sql: "PRAGMA user_version=1")
             } else { try Self.createSessions(db) }
             try db.execute(sql: "CREATE INDEX IF NOT EXISTS sessions_updated ON sessions(updated DESC)")
             try db.execute(sql: "CREATE INDEX IF NOT EXISTS sessions_native ON sessions(source,native_id)")
             try db.execute(sql: "CREATE INDEX IF NOT EXISTS sessions_canonical ON sessions(canonical_id)")
             try db.execute(sql: "CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY CHECK(id=1), body BLOB NOT NULL)")
+            if let body = try Data.fetchOne(db, sql: "SELECT body FROM settings WHERE id=1") {
+                var settings = try JSONDecoder().decode(Settings.self, from: body)
+                if settings.upgradePricingCatalog() || legacy {
+                    try db.execute(sql: "UPDATE settings SET body=? WHERE id=1", arguments: [try JSONEncoder().encode(settings)])
+                }
+            }
         }
         if try db.read({ try Int.fetchOne($0, sql: "PRAGMA user_version") }) == 1 {
             try db.writeWithoutTransaction { try $0.execute(sql: "VACUUM"); try $0.execute(sql: "PRAGMA user_version=2") }

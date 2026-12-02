@@ -1,6 +1,6 @@
 # 开发环境
 
-- 当前任务（2026-11-27）：用量归档继续自动写文件，改为用户手动触发 commit 和 push；检查 Swift 归档、AppModel、后台服务与设置，使用真实 Git 仓库及独立进程回归，不新增截图或运行 Claude 测试。源码仓库开发提交规则不变。
+- 当前任务（2026-12-02）：补全首页美元估价，使用真实 SQLite 索引对比、Swift 串行测试与现有证书签名构建验证。
 
 - 当前代理：Codex；单代理执行，详见 `memory/progress.md`。
 - Swift 6.1、SwiftUI、macOS 15+、GRDB；TypeScript 助手使用 Node。

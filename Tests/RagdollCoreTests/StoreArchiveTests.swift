@@ -59,6 +59,28 @@ func testDirectory() throws -> URL {
     }
 }
 
+@Test func savedPriceTableGainsNewRatesWithoutOverwritingEdits() throws {
+    let root = try testDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let path = root.appendingPathComponent("index.sqlite").path
+    let override = Price(input: 12, output: 34)
+    var record = try JSONValue.encode(Settings()).dictionary
+    record.removeValue(forKey: "pricingCatalogVersion")
+    record["prices"] = try JSONValue.encode(["gpt-6.2-sol": override, "custom": override])
+    try Store(path: path).saveSettings(JSONValue.object(record).decode(Settings.self))
+
+    let store = try Store(path: path)
+    var settings = try store.settings()
+    #expect(settings.prices["gpt-6.2-sol"] == override)
+    #expect(settings.prices["custom"] == override)
+    #expect(settings.prices["deepseek-flash"]?.output == 1.2)
+    #expect(settings.prices["gpt-6.1-sol"] == nil)
+
+    settings.prices.removeValue(forKey: "deepseek-flash")
+    try store.saveSettings(settings)
+    #expect(try Store(path: path).settings().prices["deepseek-flash"] == nil)
+    #expect(Settings().prices["deepseek-flash"]?.output == 1.2)
+}
+
 @Test func archiveAutomaticSavesLeaveHeadAndIndexUntouched() throws {
     let root = try testDirectory(); defer { try? FileManager.default.removeItem(at: root) }
     try Archive.prepare(root)
