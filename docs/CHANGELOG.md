@@ -702,6 +702,6 @@
   - `Tests/RagdollTests/StartupTests.swift`
   - `docs/USAGE.md`、`docs/THIRD_PARTY.md`、`docs/VALIDATION.md`、`docs/CHANGELOG.md`、`memory/plan.md`、`memory/progress.md`、`memory/verify.md`
 
-- **Git 提交**：待提交
+- **Git 提交**：`69f3d4bf32770eddab477a111eb42ce188f5c19a feat(codex): manage multi-accounts natively without Codex Tools`，已普通推送至 `origin/main`。
 
 ---
