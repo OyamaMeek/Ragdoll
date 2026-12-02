@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import Testing
+import RagdollCore
 @testable import Ragdoll
 
 @Test func recentSessionDatesShowCalendarLabelsInsteadOfElapsedTime() {
@@ -64,4 +65,40 @@ import Testing
     #expect(tooltip.dateText == "10月29日")
     #expect(tooltip.tokenText == "1.7亿 个 Token")
     #expect(ActivityTooltip(date: date, tokens: 0).tokenText == "0 个 Token")
+}
+
+@Test func tokenBreakdownComputesTotalsSharesAndHandlesEmptyUsage() {
+    let empty = TokenBreakdown(usage: [])
+    #expect(empty.total == 0)
+    #expect(empty.share(of: empty.input) == 0)
+    #expect(empty.cacheReadShare == 0)
+
+    let breakdown = TokenBreakdown(usage: [
+        Usage(time: 1000, model: "gpt-6.2-sol", input: 200, output: 100, cacheRead: 600, cacheWrite: 100),
+        Usage(time: 2000, model: "gpt-6.2-sol", input: 0, output: 0, cacheRead: 0, cacheWrite: 0)
+    ])
+    #expect(breakdown.input == 200)
+    #expect(breakdown.output == 100)
+    #expect(breakdown.cacheRead == 600)
+    #expect(breakdown.cacheWrite == 100)
+    #expect(breakdown.total == 1000)
+    #expect(abs(breakdown.share(of: breakdown.input) - 0.2) < 0.0001)
+    #expect(abs(breakdown.cacheReadShare - 0.6) < 0.0001)
+    let sum = breakdown.share(of: breakdown.input) + breakdown.share(of: breakdown.output) + breakdown.share(of: breakdown.cacheRead) + breakdown.share(of: breakdown.cacheWrite)
+    #expect(abs(sum - 1.0) < 0.0001)
+}
+
+@Test func sourceColorsResolveDistinctValuesForPrimarySources() {
+    for scheme in [ColorScheme.light, .dark] {
+        var environment = EnvironmentValues()
+        environment.colorScheme = scheme
+        let codex = RagdollTheme.sourceColor("codex").resolve(in: environment)
+        let claude = RagdollTheme.sourceColor("claude").resolve(in: environment)
+        let dsh = RagdollTheme.sourceColor("dsh").resolve(in: environment)
+        let agy = RagdollTheme.sourceColor("antigravity").resolve(in: environment)
+        #expect(codex != claude)
+        #expect(claude != dsh)
+        #expect(dsh != agy)
+        #expect(codex != agy)
+    }
 }

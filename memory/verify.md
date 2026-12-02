@@ -1,5 +1,13 @@
 # 验证标准
 
+## 界面视觉与交互优化
+
+- 保留全部既有测试与契约：`DashboardTests` 中的四档热力图绿色 RGB 与增亮顺序、悬停浮层日期与中文紧凑 Token 文案、最近会话自然日标签；`StartupTests` 与 `ManualArchiveTests` 中的启动与手动归档行为。
+- 补充 `DesignSystem` 单元测试，覆盖来源色标与 Token 构成比例计算边界（空用量、零总量、正常分布及四项之和守恒）。
+- 运行 `swift test --disable-sandbox --no-parallel` 全部通过；使用原证书签名执行 `scripts/build.sh` 生成唯一 `dist/Ragdoll.app`，通过深度签名校验与内置助手自检。不运行 Claude 测试，未获视觉授权不截图。
+- 已执行：`swift test --disable-sandbox --no-parallel` 报告 75 项通过（17.102 秒，4 项条件跳过，零失败），含新增 `tokenBreakdownComputesTotalsSharesAndHandlesEmptyUsage` 与 `sourceColorsResolveDistinctValuesForPrimarySources`。
+- 已执行：原 Apple Development 证书 `CF68834CC55B59DD7A5E73B12EBD2B15F5A8FEAC` 构建 `dist/Ragdoll.app`，深度签名校验、包内 usage-only 自检与独立数据目录启动检查通过（SQLite `PRAGMA quick_check` 返回 `ok`）。窗口视觉渲染与实际交互未截图验证。
+
 ## 用量提交按钮高亮
 
 - 使用真实本地 Git 仓库和裸远端覆盖空仓库、未暂存和已暂存的归档文件、待推送提交、推送完成、远端领先、无关文件和不同的推送地址。

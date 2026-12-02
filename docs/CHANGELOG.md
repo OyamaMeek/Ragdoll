@@ -666,3 +666,21 @@
 - **Git 提交**：`63ace46b9bb959696cad0e4a3a3472e357a07b9e feat(archive): highlight pending publish action`，已推送源码 `origin/main`。
 
 ---
+
+## [2026-12-02 22:36] 界面视觉与交互优化
+
+- **需求/问题描述**：
+  > 使用 frontend-design 方法优化 Ragdoll 原生 SwiftUI 界面。
+- **实际实现的功能与改动**：
+  - 新增 `DesignSystem.swift`：定义自适应浅/深色的 Ragdoll Sapphire 主色、三层冷调表面层级与四类 AI 来源识别色，绘制矢量 `RagdollMark` 猫咪标识替换侧栏通用图标，移除全大写英文眉标和千篇一律的卡片壳。
+  - 重构 `RootView` 侧栏状态区与首次仓库引导卡片；重构 `DashboardView` 为统一指标账本带、带峰/谷价切换胶囊的可交互 DeepSeek V4.1 Flash 估价块、内嵌年份切换的全宽年度热力图面板、每周预算条以及带占比进度条与来源色标的项目活动和最近会话区，保留四档热力图绿色值、悬停浮层格式、自然日标签与工具栏提交高亮按钮。
+  - 重构 `SessionUsageView` 为带清除按钮的搜索栏、来源色标列表、可复制路径与标识元信息区、四段式 Token 构成条（输入/输出/缓存读取/缓存写入）与四列对齐的用量记录列表。
+  - 重构 `CodexAccountsView`、`CodexMessageScheduleView` 与 `SettingsView`：以紧凑汇总条和主从布局消除重复信息与纵向堆叠，为选中账号隔离定时消息表单状态，并以 macOS 分组表单与 860pt 阅读宽度整理设置页。
+  - 新增 `TokenBreakdown` 与来源色标单元测试；Swift 串行测试报告 75 项通过（17.102 秒，4 项条件跳过，零失败）。原证书签名构建 `dist/Ragdoll.app`、深度签名校验、包内 usage-only 自检与独立数据目录启动检查通过（SQLite `quick_check` 返回 `ok`）。未运行 Claude 测试，未截图。
+- **涉及文件**：
+  - `Sources/Ragdoll/DesignSystem.swift`（新增）
+  - `Sources/Ragdoll/RootView.swift`、`DashboardView.swift`、`SessionUsageView.swift`、`CodexAccountsView.swift`、`CodexMessageScheduleView.swift`、`SettingsView.swift`
+  - `Tests/RagdollTests/DashboardTests.swift`、`docs/CHANGELOG.md`、`memory/`
+- **Git 提交**：待提交
+
+---
