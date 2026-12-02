@@ -681,6 +681,6 @@
   - `Sources/Ragdoll/DesignSystem.swift`（新增）
   - `Sources/Ragdoll/RootView.swift`、`DashboardView.swift`、`SessionUsageView.swift`、`CodexAccountsView.swift`、`CodexMessageScheduleView.swift`、`SettingsView.swift`
   - `Tests/RagdollTests/DashboardTests.swift`、`docs/CHANGELOG.md`、`memory/`
-- **Git 提交**：待提交
+- **Git 提交**：`a3dcfb26665e6a03f8eb174ff5d290429f16cdb8 feat(ui): redesign native SwiftUI interface and design system`，已推送源码 `origin/main`。
 
 ---

@@ -6,6 +6,7 @@
 - [x] 重构 `DashboardView`（统一指标账本带、可交互 DeepSeek V4.1 Flash 峰谷价切换块、内嵌年份切换的全宽热力图面板、每周预算条与带占比条的项目/最近会话列表）与 `SessionUsageView`（带清除按钮的搜索栏、来源色标列表、四段式 Token 构成分析与复制元信息）。
 - [x] 重构 `CodexAccountsView`（紧凑汇总状态条、主从布局、选中账号详情与消息计划面板隔离）、`CodexMessageScheduleView` 与 `SettingsView`（macOS 分组表单与 860pt 舒适阅读宽度）。
 - [x] 新增 `TokenBreakdown` 与来源色标测试，Swift 串行套件报告 75 项通过（17.102 秒，4 项条件跳过，零失败）；使用原证书 `CF68834CC55B59DD7A5E73B12EBD2B15F5A8FEAC` 构建 `dist/Ragdoll.app`，深度签名校验、包内自检与独立目录启动（SQLite `quick_check` 返回 `ok`）通过；未执行截图或视觉检查，未运行 Claude 测试。
+- [x] 源码提交 `a3dcfb2` 已普通推送至 `origin/main`。
 
 ## 用量提交按钮高亮（2026-12-02）
 
