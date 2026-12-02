@@ -148,7 +148,7 @@ public enum CodexScheduledMessage {
                 guard var state = states[id], state.enabled, state.generation == expected.generation else { return }
                 if let account = accounts.first(where: { $0.id == id }) {
                     if state.observe(account, now: Date()) { attempt = state.beginAttempt(now: Date()) }
-                } else { state.pause("账号已不存在，请检查 Codex Tools 后重新设置") }
+                } else { state.pause("账号已不存在，请检查账号列表后重新设置") }
                 states[id] = state
             }
             guard let attempt else { continue }

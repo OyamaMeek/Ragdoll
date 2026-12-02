@@ -8,7 +8,7 @@ struct CodexAccountsView: View {
     private var selected: CodexAccount? {
         model.codexAccounts.first { $0.id == selectedID } ?? model.codexAccounts.first { $0.isCurrent } ?? model.codexAccounts.first
     }
-    private var busy: Bool { model.codexAccountsBusy || model.warmingCodexHome != nil }
+    private var busy: Bool { model.codexAccountsBusy || model.codexLoginInProgress || model.warmingCodexHome != nil }
 
     var body: some View {
         GeometryReader { geometry in
@@ -16,6 +16,25 @@ struct CodexAccountsView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     header
                     summaryStrip
+                    if model.codexLoginInProgress {
+                        HStack(spacing: 12) {
+                            ProgressView().controlSize(.small)
+                            Text("正在等待浏览器完成 OpenAI 登录授权…")
+                                .font(.callout)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Button("取消登录") {
+                                model.cancelCodexLogin()
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(RagdollTheme.accentSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(RagdollTheme.accent.opacity(0.35), lineWidth: 1)
+                        )
+                    }
                     if let error = model.codexAccountsError {
                         BannerNotice(text: error + " 当前显示的数据可能尚未更新，请刷新检查。", icon: "exclamationmark.triangle.fill", tint: RagdollTheme.warning)
                     }
@@ -25,10 +44,10 @@ struct CodexAccountsView: View {
                     if model.codexAccounts.isEmpty {
                         Card(padding: 28, cornerRadius: 14) {
                             HStack(spacing: 12) {
-                                Image(systemName: model.codexAccountsBusy ? "arrow.triangle.2.circlepath" : "person.crop.circle.badge.questionmark")
+                                Image(systemName: model.codexAccountsBusy ? "arrow.triangle.2.circlepath" : "person.crop.circle.badge.plus")
                                     .font(.title2)
                                     .foregroundStyle(.secondary)
-                                Text(model.codexAccountsBusy ? "正在读取账号…" : "暂无可显示的账号。请先在已安装的 Codex Tools 中添加 ChatGPT 账号，然后刷新。")
+                                Text(model.codexAccountsBusy ? "正在读取账号…" : "暂无已保存的 ChatGPT 账号。点击“添加账号”通过浏览器登录，或在完成本机 Codex 登录后刷新。")
                                     .font(.callout)
                                     .foregroundStyle(.secondary)
                             }
@@ -44,7 +63,7 @@ struct CodexAccountsView: View {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("自动激活会在当前窗口刷新后发送一次 hello，消耗少量额度。保持 Ragdoll 运行，或启用独立后台服务以便退出后继续；休眠期间不发送，恢复后检查。推理失败或进程中断后暂停，检查结果后关闭再开启。")
-                        Text("账号来自本机 Codex Tools。切换后自动退出并重新打开 ChatGPT（Codex 桌面端），会中断运行中的任务。独立 CLI 进程请手动重新打开。")
+                        Text("账号凭据仅保存在本机 Ragdoll 私有目录，不写入数据库或 Git 备份。切换后自动退出并重新打开 ChatGPT（Codex 桌面端），会中断运行中的任务。独立 CLI 进程请手动重新打开。")
                     }
                     .font(.caption)
                     .foregroundStyle(.tertiary)
@@ -75,9 +94,16 @@ struct CodexAccountsView: View {
             }
             Spacer()
             HStack(spacing: 10) {
-                if model.codexAccountsBusy {
+                if model.codexAccountsBusy && !model.codexLoginInProgress {
                     ProgressView().controlSize(.small).accessibilityLabel("正在处理账号")
                 }
+                Button {
+                    Task { await model.loginCodexAccount() }
+                } label: {
+                    Label("添加账号", systemImage: "person.badge.plus")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(busy)
                 Button {
                     Task { await model.manageCodexAccounts("refresh") }
                 } label: {
@@ -147,6 +173,11 @@ struct CodexAccountsView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Spacer()
+                            Button("重新登录") {
+                                Task { await model.loginCodexAccount(reloginID: account.id) }
+                            }
+                            .disabled(busy)
+
                             Button("切换") {
                                 Task { await model.manageCodexAccounts("switch", id: account.id) }
                             }
@@ -158,6 +189,11 @@ struct CodexAccountsView: View {
                                 Label("激活 5h 窗口", systemImage: "flame")
                             }
                             .disabled(busy)
+
+                            Button("移除", role: .destructive) {
+                                Task { await model.manageCodexAccounts("remove", id: account.id) }
+                            }
+                            .disabled(busy || account.isCurrent)
                         }
 
                         Divider()

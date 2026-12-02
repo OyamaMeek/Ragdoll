@@ -2,12 +2,21 @@ import { createInterface } from 'node:readline';
 import { watch } from 'node:fs';
 import type { FSWatcher } from 'node:fs';
 import { once } from 'node:events';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
+import { homedir } from 'node:os';
 import { scan, defaultLocations } from './logs.ts';
 import { warmupCodex } from './codex-warmup.ts';
-import { codexAccounts } from './codex-accounts.ts';
+import { codexAccounts, cancelPendingCodexLogin } from './codex-accounts.ts';
 import { object, string } from './types.ts';
 import type { Data, Location } from './types.ts';
+
+function resolveDataDir(strict: boolean): string {
+  const index = process.argv.indexOf('--data-dir');
+  const root = index >= 0 ? process.argv[index + 1] : undefined;
+  if (root && isAbsolute(root)) return root;
+  if (strict) throw new Error('自动激活缺少有效的数据目录');
+  return join(homedir(), 'Library/Application Support/Ragdoll');
+}
 
 const output = (value: unknown) => process.stdout.write(JSON.stringify(value) + '\n');
 const emit = (event: string, data: unknown) => output({ event, data });
@@ -32,12 +41,10 @@ function watchLocations(locations: Location[]): void {
 async function handle(method: string, params: Data): Promise<unknown> {
   if (method === 'initialize') return { version: '0.1.0', locations: defaultLocations() };
   if (method === 'codex.warmup') return warmupCodex(string(params.home));
-  if (method === 'codex.accounts') return codexAccounts(string(params.action), string(params.id));
+  if (method === 'codex.accounts') return codexAccounts(string(params.action), string(params.id), undefined, { dataDir: resolveDataDir(false) });
   if (method === 'codex.autoWarmup' || method === 'codex.sendScheduledMessage') {
-    const index = process.argv.indexOf('--data-dir');
-    const root = index >= 0 ? process.argv[index + 1] : undefined;
-    if (!root || !isAbsolute(root)) throw new Error('自动激活缺少有效的数据目录');
-    return codexAccounts(method === 'codex.autoWarmup' ? 'warmup' : 'send', string(params.id), { root, attemptID: string(params.attemptID) });
+    const root = resolveDataDir(true);
+    return codexAccounts(method === 'codex.autoWarmup' ? 'warmup' : 'send', string(params.id), { root, attemptID: string(params.attemptID) }, { dataDir: root });
   }
   if (method === 'scan') {
     if (scanActive) throw new Error('正在扫描，请稍后重试');
@@ -55,6 +62,7 @@ async function handle(method: string, params: Data): Promise<unknown> {
     } finally { scanActive = false; }
   }
   if (method === 'shutdown') {
+    cancelPendingCodexLogin();
     for (const watcher of watchers) watcher.close();
     clearTimeout(changeTimer);
     return {};
@@ -81,6 +89,7 @@ if (process.argv.includes('--self-check')) {
     );
   });
   input.on('close', () => {
+    cancelPendingCodexLogin();
     for (const watcher of watchers) watcher.close();
     clearTimeout(changeTimer);
   });

@@ -1,5 +1,14 @@
 # 验证标准
 
+## 移除 Codex 账号页对 Codex Tools 的依赖
+
+- 源码与运行时零引用 `/Applications/Codex Tools.app` 及 `com.carry.codex-tools`；所有返回给 Swift 的账号摘要仅含白名单字段，不含 `authJson`、`access_token`、`refresh_token`、`id_token` 或原始错误正文。
+- Node 回归覆盖：从 `$CODEX_HOME/auth.json` 自动识别当前登录与同步较新刷新令牌；`wham/usage` 直连读取及 401 自动 OAuth 刷新重试并持久化轮换后的 `refresh_token`（当前账号同时同步回 `$CODEX_HOME/auth.json`）；PKCE 浏览器登录（`startLogin`、`waitLogin`、`cancelLogin`、重登账号一致性校验）；原子切换账号（权限 `0600`、切前保存原账号、目标身份校验）；移除非当前账号与拒绝移除当前账号；独立 `warmup` 不切换当前登录。
+- Swift 回归覆盖：`CodexAccountsResponse` 解析 `authUrl`、`AppModel` 账号管理状态与取消/移除交互、错误与提示文案不含 Codex Tools。
+- 运行 TypeScript 检查、`npm --prefix runtime run build`、允许的非 Claude Node 测试、`swift test --disable-sandbox --no-parallel`，以及原证书签名构建 `dist/Ragdoll.app`、深度签名校验与包内自检；不运行 Claude 测试，未获视觉授权不截图。
+- 已执行：TypeScript 严格检查、runtime 构建与允许的非 Claude Node 测试 27 项通过（1 项真实账号激活默认跳过，0 失败）；`swift test --disable-sandbox --no-parallel` 报告 75 项通过（18.578 秒，4 项条件跳过，0 失败）。
+- 已执行：原证书 `CF68834CC55B59DD7A5E73B12EBD2B15F5A8FEAC` 构建 `dist/Ragdoll.app`，深度签名校验、包内 usage-only 自检与隔离目录包内 NDJSON `codex.accounts` `list` 校验（`0600`、零凭据泄露）通过。真实浏览器 OAuth 交互与窗口视觉未实测。
+
 ## 界面视觉与交互优化
 
 - 保留全部既有测试与契约：`DashboardTests` 中的四档热力图绿色 RGB 与增亮顺序、悬停浮层日期与中文紧凑 Token 文案、最近会话自然日标签；`StartupTests` 与 `ManualArchiveTests` 中的启动与手动归档行为。

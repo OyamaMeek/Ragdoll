@@ -31,6 +31,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var codexWarmupResults: [String: String] = [:]
     @Published private(set) var codexAccounts: [CodexAccount] = []
     @Published private(set) var codexAccountsBusy = false
+    @Published private(set) var codexLoginInProgress = false
     @Published private(set) var codexAccountsMessage: String?
     @Published private(set) var codexAccountsError: String?
     @Published private(set) var codexAutoStates: [String: CodexAutoActivation.State] = [:]
@@ -91,7 +92,7 @@ final class AppModel: ObservableObject {
     }
 
     func warmupCodex(_ home: String) async {
-        guard ready, warmingCodexHome == nil, !codexAccountsBusy, settings.locations.contains(where: { $0.source == "codex" && $0.path == home }) else { return }
+        guard ready, warmingCodexHome == nil, !codexAccountsBusy, !codexLoginInProgress, settings.locations.contains(where: { $0.source == "codex" && $0.path == home }) else { return }
         warmingCodexHome = home
         codexWarmupResults[home] = nil
         defer { warmingCodexHome = nil }
@@ -104,7 +105,7 @@ final class AppModel: ObservableObject {
     }
 
     func manageCodexAccounts(_ action: String, id: String = "") async {
-        guard !codexAccountsBusy, warmingCodexHome == nil else { return }
+        guard !codexAccountsBusy, !codexLoginInProgress, warmingCodexHome == nil else { return }
         codexAccountsBusy = true
         codexAccountsError = nil; codexAccountsMessage = nil
         let name = codexAccounts.first(where: { $0.id == id })?.displayName
@@ -131,6 +132,12 @@ final class AppModel: ObservableObject {
                     codexAccountsError = "本机登录已切换。\(error.localizedDescription)"
                 }
             }
+            if action == "remove", result.status == "removed" {
+                try? CodexAutoActivation.configure(root: root, id: id, enabled: false)
+                try? CodexScheduledMessage.cancel(root: root, id: id)
+                codexAutoStates = (try? CodexAutoActivation.load(root: root)) ?? codexAutoStates
+                codexMessageStates = (try? CodexScheduledMessage.load(root: root)) ?? codexMessageStates
+            }
             if action == "warmup" {
                 try CodexAutoActivation.noteManualResult(root: root, id: id, result: result)
                 codexAutoStates = try CodexAutoActivation.load(root: root)
@@ -149,6 +156,54 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func loginCodexAccount(reloginID: String = "") async {
+        guard !codexAccountsBusy, !codexLoginInProgress, warmingCodexHome == nil else { return }
+        codexAccountsBusy = true
+        codexLoginInProgress = true
+        codexAccountsError = nil; codexAccountsMessage = nil
+        var startedLogin = false
+        defer {
+            codexLoginInProgress = false
+            codexAccountsBusy = false
+        }
+        do {
+            let lease = try ServiceLease(root: root, name: "codex-account-lock")
+            defer { withExtendedLifetime(lease) {} }
+            try await bridge.start(dataDirectory: root)
+            let started = try await bridge.request("codex.accounts", ["action": .string("startLogin"), "id": .string(reloginID)], timeout: 20).decode(CodexAccountsResponse.self)
+            codexAccounts = started.accounts
+            startedLogin = true
+            guard let rawURL = started.authUrl, let url = URL(string: rawURL), url.scheme == "https", url.host == "auth.openai.com" else {
+                _ = try? await bridge.request("codex.accounts", ["action": .string("cancelLogin")], timeout: 5)
+                throw NSError(domain: "Ragdoll.CodexAccounts", code: 1, userInfo: [NSLocalizedDescriptionKey: "未获得有效的 OpenAI 授权链接"])
+            }
+            guard NSWorkspace.shared.open(url) else {
+                _ = try? await bridge.request("codex.accounts", ["action": .string("cancelLogin")], timeout: 5)
+                throw NSError(domain: "Ragdoll.CodexAccounts", code: 2, userInfo: [NSLocalizedDescriptionKey: "无法打开系统浏览器进行 OpenAI 授权登录"])
+            }
+            codexAccountsMessage = "已打开浏览器，请完成 OpenAI 登录授权…"
+            let finished = try await bridge.request("codex.accounts", ["action": .string("waitLogin")], timeout: 315).decode(CodexAccountsResponse.self)
+            startedLogin = false
+            codexAccounts = finished.accounts
+            codexAccountsMessage = finished.message ?? (finished.status == "cancelled" ? "已取消登录。" : "已完成账号登录。")
+        } catch ServiceLeaseError.occupied {
+            codexAccountsError = "后台正在处理账号，请稍后重试"
+        } catch {
+            if startedLogin {
+                _ = try? await bridge.request("codex.accounts", ["action": .string("cancelLogin")], timeout: 5)
+            }
+            codexAccountsMessage = nil
+            codexAccountsError = error.localizedDescription
+        }
+    }
+
+    func cancelCodexLogin() {
+        guard codexLoginInProgress else { return }
+        Task {
+            _ = try? await bridge.request("codex.accounts", ["action": .string("cancelLogin")], timeout: 10)
+        }
+    }
+
     func setCodexAutoActivation(_ id: String, enabled: Bool) {
         guard codexAccounts.contains(where: { $0.id == id }) || codexAutoStates[id] != nil else { return }
         do {
@@ -161,7 +216,7 @@ final class AppModel: ObservableObject {
         do {
             codexAutoStates = try CodexAutoActivation.load(root: root)
             codexMessageStates = try CodexScheduledMessage.load(root: root)
-            guard !codexAccountsBusy, warmingCodexHome == nil,
+            guard !codexAccountsBusy, !codexLoginInProgress, warmingCodexHome == nil,
                   codexAutoStates.values.contains(where: { $0.enabled && ($0.nextCheck.map { $0 <= Date() } ?? false) }) ||
                   codexMessageStates.values.contains(where: { $0.enabled && ($0.nextCheck.map { $0 <= Date() } ?? false) }) else { return }
             codexAccountsBusy = true

@@ -684,3 +684,24 @@
 - **Git 提交**：`a3dcfb26665e6a03f8eb174ff5d290429f16cdb8 feat(ui): redesign native SwiftUI interface and design system`，已推送源码 `origin/main`。
 
 ---
+
+## [2026-12-02 23:00] 移除 Codex 账号页对 Codex Tools 的依赖
+
+- **需求/问题描述**：
+  > 这个不要依赖codex tools（截图显示 Codex 账号页提示“额度读取失败，请在 Codex Tools 中刷新或重新登录。”）
+
+- **实际实现的功能与改动**：
+  - [运行时独立多账号管理]：重写 `runtime/src/codex-accounts.ts`，完全移除 `/Applications/Codex Tools.app` CLI 与 `com.carry.codex-tools/accounts.json` 读取，改用 Ragdoll 私有数据目录 `<data-dir>/codex-accounts.json`（权限 `0600`、原子临时文件写入）管理账号；自动发现并同步 `$CODEX_HOME/auth.json` 的当前登录与轮换刷新令牌；直连 `https://chatgpt.com/backend-api/wham/usage` 读取 5h/周额度并在过期或 401/403 时通过 `https://auth.openai.com/oauth/token` 自动刷新并回写；内置标准 OpenAI OAuth PKCE 浏览器登录（`startLogin` / `waitLogin` / `cancelLogin`）支持新增账号与单账号重新登录；支持原生切换本机 `$CODEX_HOME/auth.json`、独立 5h 激活、定时消息发送与移除非当前账号；`runtime/src/main.ts` 透传 `--data-dir` 并在退出时关闭 OAuth 回调监听。
+  - [原生 SwiftUI 账号页接入]：更新 `CodexAccount.swift`、`CodexScheduledMessage.swift`、`AppModel.swift` 与 `CodexAccountsView.swift`，新增“添加账号”、登录等待与“取消登录”横幅、单账号“重新登录”与“移除”按钮，移除全部 Codex Tools 提示与依赖。
+  - [测试/验证]：TypeScript 严格检查、`npm --prefix runtime run build` 与允许的非 Claude Node 测试 27 项通过（1 项跳过，0 失败）；Swift 串行测试 75 项通过（18.578 秒，4 项条件跳过，0 失败）；原证书 `CF68834CC55B59DD7A5E73B12EBD2B15F5A8FEAC` 签名构建唯一 `dist/Ragdoll.app`，深度签名校验、包内自检与隔离包内 NDJSON 账号读取校验（`0600`、零凭据泄露）通过。未运行 Claude 测试，未实测真实浏览器 OAuth 交互或截图。
+
+- **涉及文件**：
+  - `runtime/src/codex-accounts.ts`、`runtime/src/codex-warmup.ts`、`runtime/src/main.ts`、`runtime/test/codex-accounts.test.ts`
+  - `Sources/RagdollCore/CodexAccount.swift`、`Sources/RagdollCore/CodexScheduledMessage.swift`
+  - `Sources/Ragdoll/AppModel.swift`、`Sources/Ragdoll/CodexAccountsView.swift`
+  - `Tests/RagdollTests/StartupTests.swift`
+  - `docs/USAGE.md`、`docs/THIRD_PARTY.md`、`docs/VALIDATION.md`、`docs/CHANGELOG.md`、`memory/plan.md`、`memory/progress.md`、`memory/verify.md`
+
+- **Git 提交**：待提交
+
+---

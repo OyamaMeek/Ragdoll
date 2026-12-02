@@ -1,5 +1,13 @@
 # Ragdoll 实施计划
 
+## 移除 Codex 账号页对 Codex Tools 的依赖（2026-12-02）
+
+- 完全移除对 `/Applications/Codex Tools.app` 与 `~/Library/Application Support/com.carry.codex-tools/accounts.json` 的调用和读取，由 Ragdoll 在自身私有数据目录 `<data-dir>/codex-accounts.json`（权限 `0600`、原子写入）独立管理多账号，凭据仅停留于 Node 助手，不进入 Swift、SQLite 或 Git 归档。
+- 每次列表或刷新自动识别并同步当前 `$CODEX_HOME/auth.json` 中的 ChatGPT 登录（检测当前账号并吸收外部客户端轮换后的较新令牌）；通过直连官方 `https://auth.openai.com/oauth/token` 完成过期 `access_token` 刷新并回写最新凭据，直连 `https://chatgpt.com/backend-api/wham/usage` 读取 5h 与周额度，401/403 自动刷新一次后重试。
+- 内置标准 OpenAI OAuth PKCE 浏览器登录（本地 `localhost:1455/auth/callback` 临时回调，支持新增账号、单账号重新登录与随时取消），并支持原生账号切换（先保存当前 `$CODEX_HOME/auth.json`，原子替换目标账号凭据后通过既有 AppKit 流程重启 ChatGPT 桌面端）及移除非当前账号。
+- 复用既有 5h 窗口激活（`codex-warmup.ts`）、窗口刷新后自动激活（`CodexAutoActivation`）与一次性桌面消息计划（`CodexScheduledMessage`），全部改用 Ragdoll 自有账号库与原生额度刷新。
+- 同步更新 SwiftUI 账号页（新增“添加账号”、登录等待与取消横幅、单账号“重新登录”与“移除”按钮，清理所有 Codex Tools 文案）、回归测试与使用文档；按既有流程运行 TypeScript、允许的 Node 测试、Swift 串行测试与原证书签名打包。
+
 ## 界面视觉与交互优化（2026-12-02）
 
 - 建立原生 SwiftUI 设计系统（`DesignSystem.swift`）：以 Ragdoll 猫咪蓝眼与海豹重点色衍生自适应浅色/深色色板（Ragdoll Sapphire 主色、冷调工作室中性画布、三层表面层级与各 AI 来源识别色），使用 SwiftUI 矢量 `RagdollMark` 替代侧栏通用图标，移除全大写英文眉标和千篇一律的卡片壳。

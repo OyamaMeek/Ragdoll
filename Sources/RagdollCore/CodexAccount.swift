@@ -24,4 +24,5 @@ public struct CodexAccountsResponse: Decodable, Sendable {
     public let accounts: [CodexAccount]
     public let message: String?
     public let status: String?
+    public let authUrl: String?
 }

@@ -1,5 +1,12 @@
 # 验证记录
 
+## 2026-12-02 移除 Codex 账号页对 Codex Tools 的依赖
+
+- 源码与构建产物不再调用 `/Applications/Codex Tools.app` 或读取 `com.carry.codex-tools/accounts.json`；由 Ragdoll 在私有数据目录 `<data-dir>/codex-accounts.json`（权限 `0600`、原子写入）独立管理多账号，凭据不进入界面、SQLite 或 Git 备份。
+- 新增并执行 Node 回归测试（基于本地模拟 OAuth 与 ChatGPT 服务端）：验证 `$CODEX_HOME/auth.json` 自动识别与轮换令牌同步、`wham/usage` 直连读取及 401 自动刷新重试并回写最新凭据、脱敏报错不含凭据与 Codex Tools 字样、PKCE 浏览器登录闭环（`startLogin` / `waitLogin` / `cancelLogin` / 重登账号一致性校验）、不切换当前登录的独立 5h 激活、原子切换本机登录与身份校验，以及移除非当前账号与拒绝移除当前账号。
+- TypeScript 严格检查、runtime 构建与允许的非 Claude Node 测试 27 项通过（1 项真实账号激活默认跳过，0 失败）；Swift 串行测试套件 75 项通过（18.578 秒，4 项条件检查跳过，0 失败）。
+- 使用原 Apple Development 证书 `CF68834CC55B59DD7A5E73B12EBD2B15F5A8FEAC` 执行 `scripts/build.sh` 生成唯一 `dist/Ragdoll.app`；深度签名校验、包内 usage-only 自检与隔离目录包内 NDJSON `codex.accounts` `list` 校验（自动识别 `smoke@example.com`、权限 `0600`、零凭据泄露）均通过。未运行 Claude 测试，未执行真实浏览器 OAuth 交互实测或窗口视觉截图验证。
+
 ## 2026-11-27 用量归档手动提交与推送
 
 - 新回归先确认连续自动保存会生成 Git 提交，前台会推送旧 pending，后台会自动登记推送。修改后自动保存只更新用量、报告与清单，HEAD、暂存内容和远端引用保持不变；未提交文件可恢复。

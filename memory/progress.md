@@ -1,5 +1,11 @@
 # 实施进度
 
+## 移除 Codex 账号页对 Codex Tools 的依赖（2026-12-02）
+
+- [x] Node runtime 实现独立私有账号库（`<data-dir>/codex-accounts.json`，`0600` 原子写入）、`$CODEX_HOME/auth.json` 自动同步、官方 OAuth 刷新与 `wham/usage` 直连、内置 PKCE 浏览器登录/重登/取消、原生切换与移除，以及完整 Node 回归测试（27 项通过、1 项跳过、0 失败）。
+- [x] SwiftUI 与核心模型接入“添加账号”、登录等待/取消、“重新登录”与“移除”，清除全部 Codex Tools 提示与依赖，并补充 Swift 回归（75 项通过、4 项条件跳过、0 失败）。
+- [x] 完成 diff 审查、全套允许测试、文档更新、原证书 `CF68834CC55B59DD7A5E73B12EBD2B15F5A8FEAC` 签名构建唯一 `dist/Ragdoll.app`、深度签名校验与隔离包内 NDJSON 自检；待提交并推送。
+
 ## 界面视觉与交互优化（2026-12-02）
 
 - [x] 建立 `DesignSystem.swift`（自适应浅/深色板、三层表面层级、矢量 `RagdollMark`、来源色标、交互行样式与四段式 `TokenBreakdownBar`）并重构 `RootView` 侧栏与首次引导页。

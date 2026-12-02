@@ -68,8 +68,8 @@ export async function readWarmupCompletion(response: Response): Promise<void> {
   throw new Error('Codex 响应未包含完整的成功完成事件；请先检查额度，避免重复发送');
 }
 
-async function officialRequest(path: string, headers: Record<string, string>, body?: string) {
-  const response = await fetch(`https://chatgpt.com/backend-api/${path}`, {
+async function officialRequest(path: string, headers: Record<string, string>, body?: string, origin = 'https://chatgpt.com') {
+  const response = await fetch(`${origin}/backend-api/${path}`, {
     method: body ? 'POST' : 'GET', headers, body, redirect: 'error',
     signal: AbortSignal.timeout(body ? 45000 : 15000),
   }).catch(() => { throw new Error('Codex 网络请求失败或超时；请检查网络，请求不会自动重试'); });
@@ -81,8 +81,8 @@ async function officialRequest(path: string, headers: Record<string, string>, bo
   return response;
 }
 
-async function readQuota(headers: Record<string, string>) {
-  const response = await officialRequest('wham/usage', headers);
+async function readQuota(headers: Record<string, string>, origin = 'https://chatgpt.com') {
+  const response = await officialRequest('wham/usage', headers, undefined, origin);
   const chunks: Uint8Array[] = [];
   for await (const chunk of responseChunks(response)) chunks.push(chunk);
   let value: unknown;
@@ -98,7 +98,7 @@ export async function warmupCodex(home: string) {
   return warmupCodexAuth(auth);
 }
 
-export async function warmupCodexAuth(auth: unknown, beforeSend?: () => Promise<void>) {
+export async function warmupCodexAuth(auth: unknown, beforeSend?: () => Promise<void>, origin = 'https://chatgpt.com') {
   if (warmingUp) throw new Error('正在激活 Codex 窗口，请等待当前请求结束');
   warmingUp = true;
   try {
@@ -110,7 +110,7 @@ export async function warmupCodexAuth(auth: unknown, beforeSend?: () => Promise<
       Authorization: `Bearer ${accessToken}`, 'ChatGPT-Account-Id': accountID,
       'User-Agent': 'codex_cli_rs/0.159.0', Originator: 'codex_cli_rs', Version: '0.159.0',
     };
-    const before = await readQuota(headers);
+    const before = await readQuota(headers, origin);
     if (before.exhausted) return { status: 'exhausted', message: 'Codex 额度已耗尽，请等待额度重置；未发送激活请求。' };
     if (before.active) return { status: 'alreadyActive', message: '5h 窗口已经激活，未发送额外请求。', resetAt: before.resetAt };
     // shortcut: 上游不支持 max_output_tokens，使用固定短回复提示及传输上限；支持该参数后改用服务端输出预算。
@@ -129,13 +129,13 @@ export async function warmupCodexAuth(auth: unknown, beforeSend?: () => Promise<
       await readWarmupCompletion(await officialRequest('codex/responses', {
         ...headers, Accept: 'text/event-stream', 'Content-Type': 'application/json',
         'session-id': randomUUID(), 'x-openai-internal-codex-responses-lite': 'true',
-      }, body));
+      }, body, origin));
     } catch (error) {
       throw new Error(`激活请求未确认完成，可能已消耗额度；不会自动重试。${error instanceof Error ? error.message : '网络错误'}`);
     }
     await setTimeout(1500);
     try {
-      const after = await readQuota(headers);
+      const after = await readQuota(headers, origin);
       if (after.active) return { status: 'activated', message: '5h 窗口已激活，额度状态已刷新。', resetAt: after.resetAt };
       return { status: 'requestSent', message: '激活请求已完成，服务端尚未确认 5h 窗口；请稍后再次检查。' };
     } catch {
