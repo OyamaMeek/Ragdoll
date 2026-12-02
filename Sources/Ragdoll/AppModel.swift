@@ -3,6 +3,7 @@ import AppKit
 import RagdollCore
 import ServiceManagement
 import Darwin
+import OSLog
 
 @MainActor
 final class AppModel: ObservableObject {
@@ -18,6 +19,7 @@ final class AppModel: ObservableObject {
     @Published var ready = false
     @Published var loadingArchive = false
     @Published private(set) var archiveLoaded = false
+    @Published private(set) var archivePublishPending = false
     @Published var status = "正在启动…"
     @Published var error: String?
     @Published var warnings: [String] = []
@@ -39,6 +41,8 @@ final class AppModel: ObservableObject {
     private let store: Store?
     private var reloadTask: Task<Void, Never>?
     private var archiveTask: Task<Void, Never>?
+    private var archivePublishCheck: Task<Bool, Error>?
+    private var lastArchivePublishCheck = Date.distantPast
     private var monitorTask: Task<Void, Never>?
     private var autoActivationTask: Task<Void, Never>?
     private var dirtySince: Date?
@@ -67,7 +71,7 @@ final class AppModel: ObservableObject {
             }
         }
     }
-    deinit { monitorTask?.cancel(); archiveTask?.cancel(); reloadTask?.cancel(); autoActivationTask?.cancel() }
+    deinit { monitorTask?.cancel(); archiveTask?.cancel(); archivePublishCheck?.cancel(); reloadTask?.cancel(); autoActivationTask?.cancel() }
     var needsArchiveSetup: Bool { settings.archivePath.isEmpty }
     var selected: Session? { sessions.first { $0.id == selectedID } }
     var filtered: [Session] { sessions.filter { session in
@@ -207,10 +211,15 @@ final class AppModel: ObservableObject {
             if settings.backgroundEnabled == true { await setBackground(true) }
             await refresh(); scheduleArchive()
             monitorTask = Task { [weak self] in
+                await self?.refreshArchivePublishState()
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(2)) } catch { return }
                     guard let self else { return }
+                    let lastArchive = self.lastArchive, lastSyncStatus = self.syncStatus
                     self.pollBackground()
+                    if self.lastArchive != lastArchive || self.syncStatus != lastSyncStatus || Date().timeIntervalSince(self.lastArchivePublishCheck) >= 30 {
+                        await self.refreshArchivePublishState()
+                    }
                     do {
                         let background = try BackgroundService.isRunning(root: self.root)
                         if !background, Date().timeIntervalSince(self.lastRefresh) >= 60 { await self.refresh() }
@@ -270,6 +279,7 @@ final class AppModel: ObservableObject {
             let roots = settings.locations.map(\.path)
             try await Task.detached(priority: .utility) { try Archive.prepare(url, sourceRoots: roots) }.value
             archiveTask?.cancel(); monitorTask?.cancel()
+            archivePublishCheck?.cancel(); archivePublishPending = false
             if settings.archivePath != url.path { settings.archiveRemote = nil; syncStatus = "未启用远端推送" }
             settings.archivePath = url.path; try saveSettings()
             initialized = false; ready = false; archiveLoaded = false
@@ -315,17 +325,42 @@ final class AppModel: ObservableObject {
                 do {
                     _ = try await Task.detached(priority: .utility) { try ArchiveSync.push(root: URL(fileURLWithPath: path), remote: remote.remote, branch: remote.branch) }.value
                     if settings.archivePath == path && settings.archiveRemote == remote {
+                        archivePublishPending = false
                         try FileManager.default.removeItem(at: root.appendingPathComponent("sync-pending")); syncStatus = "已推送到 \(remote.remote)/\(remote.branch)"
                     }
-                } catch { syncStatus = "推送未完成，请手动重试：\(error.localizedDescription)" }
+                } catch {
+                    if settings.archivePath == path && settings.archiveRemote == remote { archivePublishPending = true }
+                    syncStatus = "推送未完成，请手动重试：\(error.localizedDescription)"
+                }
             } else if commitAndPush { syncStatus = remote == nil ? "未配置远端，已完成本地提交" : "配置已变化，请手动重新提交并推送" }
         } catch { archiveStatus = "归档未完成：\(error.localizedDescription)"; self.error = error.localizedDescription }
         archiving = false
         if generation != dirtyGeneration { scheduleArchive(markDirty: false) }
+        await refreshArchivePublishState()
     }
     func configureArchiveRemote(_ remote: ArchiveRemote?) {
+        if settings.archiveRemote != remote { archivePublishCheck?.cancel(); archivePublishPending = false }
         settings.archiveRemote = remote; persistSettings()
         syncStatus = remote == nil ? "未启用远端推送" : "远端已保存，等待手动提交并推送"
+        Task { await refreshArchivePublishState() }
+    }
+    private func refreshArchivePublishState() async {
+        guard archiveLoaded, !scanning, !archiving else { return }
+        let path = settings.archivePath, remote = settings.archiveRemote
+        lastArchivePublishCheck = Date()
+        archivePublishCheck?.cancel()
+        let check = Task.detached(priority: .utility) {
+            try ArchiveSync.hasPendingChanges(root: URL(fileURLWithPath: path), remote: remote)
+        }
+        archivePublishCheck = check
+        do {
+            let pending = try await check.value
+            guard !check.isCancelled, !archiving, settings.archivePath == path, settings.archiveRemote == remote else { return }
+            if archivePublishPending != pending { archivePublishPending = pending }
+        } catch {
+            guard !check.isCancelled else { return }
+            Logger(subsystem: "com.oyamameek.ragdoll", category: "Archive").debug("无法读取待发布状态：\(error.localizedDescription, privacy: .private)")
+        }
     }
     func pollBackground() {
         guard !scanning, !archiving else { return }

@@ -2,6 +2,35 @@ import Foundation
 import Darwin
 
 public enum ArchiveSync {
+    public static func hasPendingChanges(root: URL, remote: ArchiveRemote?) throws -> Bool {
+        guard FileManager.default.fileExists(atPath: root.appendingPathComponent(".git").path) else { throw failure("归档仓库不存在") }
+        let paths = ["usage", Archive.usageManifestPath, ArchiveActivity.manifestPath] + ArchiveActivity.paths.sorted()
+        let status = try run(root, ["--no-optional-locks", "status", "--porcelain=v1", "--untracked-files=normal", "--"] + paths, timeout: 5)
+        if !status.isEmpty { return true }
+        guard let remote else { return false }
+        let head = try run(root, ["rev-parse", "--revs-only", "HEAD"], timeout: 5)
+        guard !head.isEmpty else { return false }
+
+        try validate(remote: remote.remote, branch: remote.branch)
+        let branchRef = "refs/heads/\(remote.branch)"
+        _ = try run(root, ["check-ref-format", branchRef], timeout: 5)
+        let destination = try pushDestination(root: root, remote: remote.remote, timeout: 5)
+        let temporaryRemote = "ragdoll-" + UUID().uuidString.lowercased()
+        let remoteHead: String
+        do {
+            let refs = try run(root, ["--config-env=remote.\(temporaryRemote).url=RAGDOLL_ARCHIVE_PUSH_URL", "ls-remote", "--refs", "--", temporaryRemote, branchRef], timeout: 5, environment: ["RAGDOLL_ARCHIVE_PUSH_URL": destination])
+            remoteHead = refs.split(whereSeparator: \.isNewline).first(where: { $0.hasSuffix("\t" + branchRef) })?.split(separator: "\t").first.map(String.init) ?? ""
+        } catch {
+            let fetchURL = try run(root, ["remote", "get-url", remote.remote], timeout: 5)
+            guard fetchURL == destination else { throw error }
+            remoteHead = try run(root, ["rev-parse", "--revs-only", "refs/remotes/\(remote.remote)/\(remote.branch)"], timeout: 5)
+            guard !remoteHead.isEmpty else { throw error }
+        }
+        if remoteHead.isEmpty { return true }
+        if remoteHead == head { return false }
+        return try !run(root, ["rev-list", "-1", head, "--not", "--ignore-missing", remoteHead], timeout: 5).isEmpty
+    }
+
     public static func preview(root: URL, remote: String, branch: String) throws -> String {
         try validate(remote: remote, branch: branch)
         _ = try run(root, ["check-ref-format", "refs/heads/\(branch)"], timeout: 10)

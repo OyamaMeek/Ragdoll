@@ -51,10 +51,7 @@ struct RootView: View {
                     }.toolbar {
                         ToolbarItemGroup {
                             if (page ?? .home) == .home {
-                                Button(model.settings.archiveRemote == nil ? "提交用量" : "提交并推送") {
-                                    Task { await model.archiveNow(commitAndPush: true) }
-                                }
-                                .disabled(!model.archiveLoaded || model.scanning || model.archiving)
+                                ArchivePublishButton()
                             }
                             if page == .accounts { EmptyView() }
                             else if model.scanning { ProgressView().controlSize(.small) }
@@ -66,6 +63,24 @@ struct RootView: View {
         }.alert("操作未完成", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("好", role: .cancel) { model.error = nil }
         } message: { Text(model.error ?? "") }
+    }
+}
+
+struct ArchivePublishButton: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        Group {
+            if model.archivePublishPending { button.buttonStyle(.borderedProminent) }
+            else { button }
+        }
+        .disabled(!model.archiveLoaded || model.scanning || model.archiving)
+    }
+
+    private var button: some View {
+        Button(model.settings.archiveRemote == nil ? "提交用量" : "提交并推送") {
+            Task { await model.archiveNow(commitAndPush: true) }
+        }
     }
 }
 

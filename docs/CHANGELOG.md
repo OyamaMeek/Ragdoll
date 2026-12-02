@@ -651,3 +651,18 @@
 - **Git 提交**：`e00d64557a68de949a6db00334217106509cda26 fix(pricing): cover unpriced model usage`，已推送源码 `origin/main`。
 
 ---
+
+## [2026-12-02 19:05] 用量提交按钮高亮
+
+- **需求/问题描述**：
+  > 有用量归档待提交或本地提交待推送时，高亮“提交并推送”按钮。
+- **实际实现的功能与改动**：
+  - 首页和设置页使用同一发布状态，有待提交或待推送内容时使用系统强调样式。未配置远端时，“提交用量”按待提交状态高亮。
+  - 检查归档工作区和实际推送分支，前后台归档及推送完成后刷新。真实 Git 回归先失败后通过，Swift 串行套件报告 73 项、4 项条件跳过、零失败。
+  - 原证书签名构建、深度签名校验、包内自检及独立数据目录启动检查通过。
+- **涉及文件**：
+  - `Sources/Ragdoll/AppModel.swift`、`RootView.swift`、`SettingsView.swift`，`Sources/RagdollCore/Archive.swift`、`ArchiveSync.swift`
+  - `Tests/RagdollCoreTests/ArchiveSyncTests.swift`、`Tests/RagdollTests/ManualArchiveTests.swift`、`docs/USAGE.md`、`docs/CHANGELOG.md`、`memory/`
+- **Git 提交**：待提交。
+
+---

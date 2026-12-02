@@ -3,6 +3,8 @@ import CryptoKit
 
 public struct ArchiveResult: Sendable { public var files: Int; public var commit: String? }
 public enum Archive {
+    static let usageManifestPath = ".ragdoll-usage-manifest.json"
+
     public static func prepare(_ root: URL, sourceRoots: [String] = []) throws {
         let root = root.standardizedFileURL.resolvingSymlinksInPath()
         for path in sourceRoots where !path.isEmpty {
@@ -23,7 +25,7 @@ public enum Archive {
               try git(root, ["rev-parse", "--show-toplevel"]) == root.path else { throw failure("归档仓库不存在或路径无效，请重新选择 Git 仓库") }
         let lease = try ServiceLease(root: root, name: ".ragdoll-archive-lock")
         defer { withExtendedLifetime(lease) {} }
-        let usageManifest = root.appendingPathComponent(".ragdoll-usage-manifest.json")
+        let usageManifest = root.appendingPathComponent(usageManifestPath)
         let legacy = !fm.fileExists(atPath: usageManifest.path)
         let manifestURL = legacy ? root.appendingPathComponent(".ragdoll-manifest.json") : usageManifest
         guard manifestURL.resolvingSymlinksInPath().path == manifestURL.path else { throw failure("归档清单路径无效") }
@@ -55,7 +57,7 @@ public enum Archive {
         try prepare(root, sourceRoots: sourceRoots)
         let lease = try ServiceLease(root: root, name: ".ragdoll-archive-lock")
         defer { withExtendedLifetime(lease) {} }
-        let manifestURL = root.appendingPathComponent(".ragdoll-usage-manifest.json")
+        let manifestURL = root.appendingPathComponent(usageManifestPath)
         guard manifestURL.resolvingSymlinksInPath().path.hasPrefix(root.path + "/") else { throw failure("归档清单不能指向仓库外部") }
         let previousManifest = fm.fileExists(atPath: manifestURL.path) ? try Data(contentsOf: manifestURL) : nil
         var old = try previousManifest.map { try JSONDecoder().decode([String: String].self, from: $0) } ?? [:]

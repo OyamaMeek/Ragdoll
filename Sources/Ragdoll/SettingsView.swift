@@ -88,7 +88,7 @@ struct SettingsView: View {
                         Spacer()
                         if model.archiving { ProgressView().controlSize(.small) }
                         Button("立即备份用量") { Task { await model.archiveNow() } }.disabled(!model.archiveLoaded || model.scanning || model.archiving)
-                        Button(model.settings.archiveRemote == nil ? "提交用量" : "提交并推送") { Task { await model.archiveNow(commitAndPush: true) } }.buttonStyle(.borderedProminent).disabled(!model.archiveLoaded || model.scanning || model.archiving)
+                        ArchivePublishButton()
                     }
                     Text("自动保存采用 30 秒防抖，最长合并 5 分钟；手工修改会阻止覆盖。旧版本的会话归档及 Git 历史继续保留。首次迁移旧索引会生成 index.sqlite.before-usage 恢复副本，该副本仍包含正文并占用空间，确认用量完整后可手动移走或删除。").font(.caption).foregroundStyle(.secondary)
                 }

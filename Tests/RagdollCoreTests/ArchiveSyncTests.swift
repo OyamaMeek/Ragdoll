@@ -2,6 +2,43 @@ import Foundation
 import Testing
 @testable import RagdollCore
 
+@Test func archivePublishStatusFollowsManagedFilesAndTheActualPushBranch() throws {
+    let root = try testDirectory(); defer { try? FileManager.default.removeItem(at: root) }
+    let local = root.appendingPathComponent("local"), remote = root.appendingPathComponent("publish.git")
+    try Archive.prepare(local)
+    try git(root, ["init", "--bare", remote.path])
+    try git(local, ["config", "user.name", "Status"]); try git(local, ["config", "user.email", "status@localhost"])
+    try git(local, ["remote", "add", "origin", root.appendingPathComponent("missing-fetch.git").path])
+    try git(local, ["remote", "set-url", "--push", "origin", remote.path])
+    let destination = ArchiveRemote(remote: "origin", branch: "reports/daily")
+    #expect(try !ArchiveSync.hasPendingChanges(root: local, remote: destination))
+
+    let session = Session(id: "one", source: "codex", title: "First archive")
+    _ = try Archive.save([session], to: local)
+    #expect(try ArchiveSync.hasPendingChanges(root: local, remote: nil))
+    try git(local, ["add", "--", "usage", Archive.usageManifestPath, ArchiveActivity.manifestPath] + ArchiveActivity.paths.sorted())
+    #expect(try ArchiveSync.hasPendingChanges(root: local, remote: destination))
+    _ = try Archive.save([session], to: local, commit: true)
+    #expect(try !ArchiveSync.hasPendingChanges(root: local, remote: nil))
+    #expect(try ArchiveSync.hasPendingChanges(root: local, remote: destination))
+
+    _ = try ArchiveSync.push(root: local, remote: destination.remote, branch: destination.branch)
+    try Data("other file".utf8).write(to: local.appendingPathComponent("notes.txt"))
+    #expect(try !ArchiveSync.hasPendingChanges(root: local, remote: destination))
+    try git(local, ["add", "--", "notes.txt"]); try git(local, ["commit", "-m", "external change"])
+    #expect(try ArchiveSync.hasPendingChanges(root: local, remote: destination))
+    _ = try ArchiveSync.push(root: local, remote: destination.remote, branch: destination.branch)
+    try git(local, ["checkout", "--detach", "HEAD^"])
+    #expect(try !ArchiveSync.hasPendingChanges(root: local, remote: destination))
+
+    try git(local, ["remote", "set-url", "origin", remote.path]); try git(local, ["fetch", "origin"])
+    try FileManager.default.moveItem(at: remote, to: root.appendingPathComponent("offline.git"))
+    #expect(try !ArchiveSync.hasPendingChanges(root: local, remote: destination))
+    try Data("unpublished file".utf8).write(to: local.appendingPathComponent("new.txt"))
+    try git(local, ["add", "--", "new.txt"]); try git(local, ["commit", "-m", "offline change"])
+    #expect(try ArchiveSync.hasPendingChanges(root: local, remote: destination))
+}
+
 @Test func archiveSyncRefusesMultiplePushDestinationsBeforeUploading() throws {
     let root = try testDirectory(); defer { try? FileManager.default.removeItem(at: root) }
     let local = root.appendingPathComponent("local"), first = root.appendingPathComponent("first.git"), second = root.appendingPathComponent("second.git")
