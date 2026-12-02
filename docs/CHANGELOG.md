@@ -663,6 +663,6 @@
 - **涉及文件**：
   - `Sources/Ragdoll/AppModel.swift`、`RootView.swift`、`SettingsView.swift`，`Sources/RagdollCore/Archive.swift`、`ArchiveSync.swift`
   - `Tests/RagdollCoreTests/ArchiveSyncTests.swift`、`Tests/RagdollTests/ManualArchiveTests.swift`、`docs/USAGE.md`、`docs/CHANGELOG.md`、`memory/`
-- **Git 提交**：待提交。
+- **Git 提交**：`63ace46b9bb959696cad0e4a3a3472e357a07b9e feat(archive): highlight pending publish action`，已推送源码 `origin/main`。
 
 ---
